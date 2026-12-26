@@ -4,8 +4,10 @@
   python openspec/scripts/text-check.py openspec/changes/<name> [--spell] [--dict ru_RU,en_US] [--allow файл] [--strict] [--json]
 
 Проверяет: незакрытые блоки кода (ERROR); дубли и почти-дубли предложений внутри change; повторы слов («в в»);
-слова со смешением кириллицы и латиницы (подмена букв); расплывчатые формулировки в specs и критериях успеха;
-с флагом --spell - орфографию через hunspell или aspell, если они установлены.
+слова со смешением кириллицы и латиницы (подмена букв); расплывчатые формулировки в specs, критериях успеха и бизнес-анализе
+(цель и критерии приёмки историй); с флагом --spell - орфографию через hunspell или aspell, если они установлены.
+
+Файлы артефактов, specs и intent/analysis.md; intent/intent.md не проверяется (дословная цитата запроса пользователя).
 
 Находки - кандидаты на проверку человеком или агентом, а не вердикт. Только стандартная библиотека Python 3.8+.
 Код выхода: 0 - ERROR нет; 1 - есть ERROR (или WARNING при --strict); 2 - неверные аргументы.
@@ -19,8 +21,12 @@ import sys
 from difflib import SequenceMatcher
 from pathlib import Path
 
-DOCS = ["proposal.md", "design.md", "data-model.md", "contracts.md", "diagrams.md", "tasks.md", "traceability.md"]
-ID_TOKEN = re.compile(r"\b(?:REQ-[a-z0-9][a-z0-9-]*-\d{3}(?:\.S\d+)?|(?:CON|DM|DIA|DEC|EX)-(?:[A-Z]+-)?\d{3})\b")
+DOCS = ["proposal.md", "design.md", "data-model.md", "contracts.md", "diagrams.md", "tasks.md", "traceability.md",
+        "intent/analysis.md"]  # intent/intent.md не входит: это цитата запроса пользователя
+ANALYSIS = "intent/analysis.md"
+ID_TOKEN = re.compile(r"\b(?:REQ-[a-z0-9][a-z0-9-]*-\d{3}(?:\.S\d+)?|"
+                      r"(?:CON|DM|DIA|DEC|EX)-(?:[A-Z]+-)?(?:[a-z0-9][a-z0-9-]*-)?\d{3}|"
+                      r"US-[a-z0-9][a-z0-9-]*-\d{3})\b")
 URL = re.compile(r"https?://\S+")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 PLACEHOLDER = re.compile(r"<[^<>\n]{1,60}>")
@@ -158,16 +164,29 @@ def main():
         for n, i, frag in units(lines):
             all_units.append((n, label, i, frag))
 
-    # расплывчатые формулировки: specs целиком и «Критерии успеха» в proposal
+    # расплывчатые формулировки: specs целиком, «Критерии успеха» в proposal; в бизнес-анализе - «Проблема и цель»
+    # и колонка «Критерии приёмки» таблицы историй
     for label, lines in lines_by_file.items():
-        in_crit = in_purpose = False
+        in_crit = in_purpose = in_goal = False
+        crit_col = None  # колонка «Критерии приёмки» таблицы историй в intent/analysis.md
         for i, line in lines:
             if line.lstrip().startswith("#"):
-                in_crit = "критерии успеха" in line.lower()
-                in_purpose = line.lstrip("# ").strip().lower() == "purpose"
+                low = line.lstrip("# ").strip().lower()
+                in_crit = "критерии успеха" in low
+                in_goal = re.match(r"(?:\d+[.)]\s*)?проблема и цель", low) is not None
+                in_purpose = low == "purpose"
+                crit_col = None  # таблица историй кончается на следующем заголовке
             if label == "proposal.md":
                 if not in_crit:
                     continue
+            elif label == ANALYSIS:
+                if not in_goal:
+                    cells = [c.strip().lower() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else []
+                    if cells and cells[0].startswith("id"):  # заголовок таблицы историй
+                        crit_col = next((k for k, c in enumerate(cells) if c.startswith("критери")), None)
+                    if crit_col is None or crit_col >= len(cells):
+                        continue
+                    line = cells[crit_col]
             elif not label.startswith("specs/") or in_purpose:
                 continue
             for m in VAGUE.finditer(line):

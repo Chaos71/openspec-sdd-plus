@@ -6,9 +6,8 @@
 
 ## B. События и сообщения
 
-### CON-EVT-001 orders.order-created.v1
+### CON-EVT-feat-1234-001 orders.order-created.v1
 
-- **Реализует:** REQ-order-events-feat-1234-001, REQ-order-events-feat-1234-003, DEC-001, DEC-002, DM-001
 - **Статус:** new
 - **Продюсер:** orders-service **Консьюмеры:** billing-service
 - **Семантика доставки:** at-least-once + идемпотентный консьюмер
@@ -21,8 +20,8 @@
 | retention.ms / cleanup.policy | 604800000 (7 суток) / delete |
 | Формат и реестр схем | JSON Schema, subject `orders.order-created.v1-value`, BACKWARD |
 | Заголовки | `eventId`, `eventType`, `occurredAt`, `traceId`, `schemaVersion` |
-| Идемпотентность / дедупликация | на стороне консьюмера по `eventId` (DM-002) |
-| Ретраи и DLQ | 3 попытки с backoff 1/5/25 с, затем `orders.order-created.v1.dlq` (CON-EVT-002) |
+| Идемпотентность / дедупликация | на стороне консьюмера по `eventId` (DM-feat-1234-002) |
+| Ретраи и DLQ | 3 попытки с backoff 1/5/25 с, затем `orders.order-created.v1.dlq` (CON-EVT-feat-1234-002) |
 | Порядок и дубликаты | порядок в рамках orderId; дубликаты возможны |
 | Продюсер: acks / enable.idempotence | all / true |
 | Консьюмер: group.id / commit / обработка ошибок | `billing-invoicing` / после коммита транзакции БД / ретраи, затем DLQ |
@@ -44,9 +43,8 @@
 }
 ```
 
-### CON-EVT-002 orders.order-created.v1.dlq
+### CON-EVT-feat-1234-002 orders.order-created.v1.dlq
 
-- **Реализует:** REQ-order-events-feat-1234-002, DEC-003
 - **Статус:** new
 - **Продюсер:** billing-service **Консьюмеры:** разбор вручную командой Billing
 - **Семантика доставки:** at-least-once
@@ -61,10 +59,9 @@
 
 ## E. Примеры
 
-### EX-001 Успешная публикация
+### EX-feat-1234-001 Успешная публикация
 
-- **Иллюстрирует:** REQ-order-events-feat-1234-001.S1
-- **Контракт:** CON-EVT-001
+- **Контракт:** CON-EVT-feat-1234-001
 
 **Вход:**
 ```json
@@ -80,19 +77,17 @@
 
 **Ожидаемый результат:** сообщение в `orders.order-created.v1` с ключом `b2d7c0de-52a1-4e0b-8f3a-77c1a9e4d001`, в БД billing создан один счёт.
 
-### EX-002 Повторная доставка
+### EX-feat-1234-002 Повторная доставка
 
-- **Иллюстрирует:** REQ-order-events-feat-1234-002.S2
-- **Контракт:** CON-EVT-001
+- **Контракт:** CON-EVT-feat-1234-001
 
 **Вход:** то же сообщение с `eventId = 3f1c9a52-8d41-4b7e-9a0c-1e5f6b7a2c10` приходит второй раз.
 
 **Ожидаемый результат:** вставка в processed_event нарушает PK, транзакция откатывается, счёт не создаётся, офсет фиксируется.
 
-### EX-003 Невалидное сообщение
+### EX-feat-1234-003 Невалидное сообщение
 
-- **Иллюстрирует:** REQ-order-events-feat-1234-002.S3
-- **Контракт:** CON-EVT-002
+- **Контракт:** CON-EVT-feat-1234-002
 
 **Вход:** сообщение с `"currency": "XXX"`.
 
@@ -100,4 +95,4 @@
 
 ## F. Совместимость и версионирование
 
-Эндпоинт `POST /billing/invoices` помечается deprecated на этапе 2 и удаляется на этапе 3 (см. DEC-004). Эволюция схемы события - только BACKWARD-совместимая, ломающие изменения - в топик `v2`.
+Эндпоинт `POST /billing/invoices` помечается deprecated на этапе 2 и удаляется на этапе 3 (см. DEC-feat-1234-004). Эволюция схемы события - только BACKWARD-совместимая, ломающие изменения - в топик `v2`.

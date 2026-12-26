@@ -6,6 +6,11 @@
 
 ## ER-диаграмма
 
+### DIA-feat-1234-001 ER-диаграмма заказ, outbox и обработанные события
+
+- **Назначение:** связи сущностей ORDER, OUTBOX_EVENT и PROCESSED_EVENT в orders-service и billing-service
+- **Статус:** new
+
 ```mermaid
 erDiagram
   ORDER ||--o{ OUTBOX_EVENT : "порождает"
@@ -31,9 +36,8 @@ erDiagram
 
 ## Сущности
 
-### DM-001 OutboxEvent
+### DM-feat-1234-001 OutboxEvent
 
-- **Реализует:** REQ-order-events-feat-1234-001, DEC-001
 - **Статус:** new
 - **Хранилище:** БД orders-service
 
@@ -42,7 +46,7 @@ erDiagram
 | id | uuid | нет | PK, он же eventId | нет | генерируется |
 | aggregate_id | uuid | нет | FK -> order.id | нет | заказ |
 | event_type | text | нет | `OrderCreated` | нет | код |
-| payload | jsonb | нет | валидно по схеме CON-EVT-001 | нет | заказ |
+| payload | jsonb | нет | валидно по схеме CON-EVT-feat-1234-001 | нет | заказ |
 | created_at | timestamptz | нет | default now() | нет | БД |
 | published_at | timestamptz | да | NULL до подтверждения брокером | нет | relay |
 
@@ -52,9 +56,8 @@ erDiagram
 
 **Retention и объём:** опубликованные записи удаляются через 7 суток.
 
-### DM-002 ProcessedEvent
+### DM-feat-1234-002 ProcessedEvent
 
-- **Реализует:** REQ-order-events-feat-1234-002, DEC-003
 - **Статус:** new
 - **Хранилище:** БД billing-service
 

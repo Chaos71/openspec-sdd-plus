@@ -4,11 +4,11 @@
 
 # Диаграммы
 
-### DIA-001 Контекст и компоненты
+### DIA-feat-1234-002 Контекст и компоненты
 
 - **Вид:** component (flowchart)
 - **Назначение:** границы изменения
-- **Покрывает:** REQ-order-events-feat-1234-001, REQ-order-events-feat-1234-002, DEC-001
+- **Статус:** new
 
 ```mermaid
 flowchart LR
@@ -24,11 +24,11 @@ flowchart LR
   CONS -->|после 3 ошибок| DLQ{{orders.order-created.v1.dlq}}
 ```
 
-### DIA-002 Создание заказа (as-is)
+### DIA-feat-1234-003 Создание заказа (as-is)
 
 - **Вид:** sequence
 - **Назначение:** текущее синхронное взаимодействие
-- **Покрывает:** REQ-order-events-feat-1234-001
+- **Статус:** new
 
 ```mermaid
 sequenceDiagram
@@ -46,11 +46,11 @@ sequenceDiagram
   end
 ```
 
-### DIA-003 Создание заказа и счёт (to-be)
+### DIA-feat-1234-004 Создание заказа и счёт (to-be)
 
 - **Вид:** sequence
 - **Назначение:** целевой асинхронный поток с ошибками и ретраями
-- **Покрывает:** REQ-order-events-feat-1234-001, REQ-order-events-feat-1234-002, REQ-order-events-feat-1234-003, DEC-001, DEC-003
+- **Статус:** new
 
 ```mermaid
 sequenceDiagram
@@ -72,11 +72,11 @@ sequenceDiagram
   end
 ```
 
-### DIA-004 Жизненный цикл записи outbox
+### DIA-feat-1234-005 Жизненный цикл записи outbox
 
 - **Вид:** state
 - **Назначение:** состояния записи outbox
-- **Покрывает:** REQ-order-events-feat-1234-001, DEC-001
+- **Статус:** new
 
 ```mermaid
 stateDiagram-v2
