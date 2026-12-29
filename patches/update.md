@@ -15,7 +15,7 @@
   с `**База:**` (хеш печатает `trace-check.py --base-hash <capability> <ID>`); удаление блока из master - `removed`. У примеров EX статуса нет.
   Блоки, которые change не добавляет, не меняет и не удаляет, не переноси. При sync `**Статус:**` и `**База:**` заменяются строкой `- **Изменение:** <change>`.
 - **ID стабильны.** Не перенумеровывай и не переиспользуй. Новое получает ID по правилу `instruction` своего артефакта: номер фичи входит в ID
-  (`REQ-<cap>-<feature>-NNN`, `DEC-<feature>-NNN`, `DM-<feature>-NNN`, `CON-<API|EVT|DLG|EXT>-<feature>-NNN`, `EX-<feature>-NNN`, `DIA-<feature>-NNN`, `US-<feature>-NNN`).
+  (`REQ-<capability>-<feature>-NNN`, `DEC-<feature>-NNN`, `DM-<feature>-NNN`, `CON-<API|EVT|DLG|EXT>-<feature>-NNN`, `EX-<feature>-NNN`, `DIA-<feature>-NNN`, `US-<feature>-NNN`).
   Изменяемое требование сохраняет ID. Удаляемое переносится в `## REMOVED Requirements` (Reason, Migration) и в таблицу «Удаляемые требования»
   матрицы; блоки DEC / DM / CON / EX / DIA, связанные в матрице только с ним, предложи удалить или перепривязать.
 - **Перебазирование.** Если trace-check или sync сообщили, что основная спека или блок master изменились (`**База:**` не совпадает), покажи пользователю текущий

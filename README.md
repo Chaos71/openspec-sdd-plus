@@ -12,11 +12,15 @@ openspec/schemas/sdd-plus/templates/       8 шаблонов
 openspec/scripts/trace-check.py            проверка трассировки и идентификаторов (stdlib Python)
 openspec/scripts/text-check.py             проверка текста: дубли, повторы слов, подмена букв, расплывчатые формулировки, орфография
 extras/review-body.md                      текст skill openspec-review-change и команды /opsx:review
+extras/baseline-body.md                    текст skill openspec-baseline и команды /opsx:baseline
 openspec/config.yaml.example               context + rules для проекта
 patches/                                   дополнения к skills/commands: create (propose, ff), new, continue, update, apply, verify, archive, bulk (bulk-archive), sync
 install.py                                 установка и идемпотентный патч skills/commands
 examples/                                  заполненный пример: синхронный вызов -> Kafka
 ```
+
+Skills и commands OpenSpec ищутся по шаблонам `PATTERNS` из `install.py`: `*/skills/openspec-*/SKILL.md`, `*/commands/opsx/*.md`,
+`*/commands/opsx-*.md`, `*/prompts/opsx-*.md` и `*/workflows/opsx-*.md` (два последних - для инструментов, хранящих команды в `prompts/` и `workflows/`).
 
 ## Установка
 
@@ -27,8 +31,8 @@ python install.py /путь/к/проекту --keep-default-schema   # не м�
 python install.py /путь/к/проекту --remove                # убрать блоки из skills/commands
 ```
 
-Установка копирует схему и скрипт, переключает `schema:` в `openspec/config.yaml` (с бэкапом) и добавляет блок между
-маркерами `sdd-plus:begin/end` в skills и commands (new, propose, continue, ff, update, apply, verify, archive, bulk-archive, sync). Повторный запуск заменяет блок. В `allowed-tools` skills добавляется разрешение на запуск `trace-check.py` (в оригинале разрешён только `Bash(openspec:*)`).
+Установка копирует схему и скрипты (`trace-check.py`, `text-check.py`), переключает `schema:` в `openspec/config.yaml` (с бэкапом) и добавляет блок между
+маркерами `sdd-plus:begin/end` в skills и commands (new, propose, continue, ff, update, apply, verify, archive, bulk-archive, sync). Повторный запуск заменяет блок. В `allowed-tools` skills добавляется разрешение на запуск `trace-check.py` и `text-check.py` (в оригинале разрешён только `Bash(openspec:*)`).
 После `openspec update` skills перегенерируются - запусти `install.py` снова. Схема и `config.yaml` при этом не страдают, так что
 генерация артефактов работает и без патчей: инструкции приходят из схемы через `openspec instructions`.
 
@@ -48,13 +52,14 @@ proposal -> specs -> design -> data-model -> contracts -> diagrams -> tasks -> t
 Универсальность обеспечена профилями в `proposal.md` (`api-sync`, `async-messaging`, `data`, `conversational`, `ui`,
 `integration`, `nfr`, `migration`, `refactor`, `bugfix`). Профили определяют, какие разделы обязательны. Неприменимый артефакт
 не пропускается, а создаётся с заголовком и строкой «Не применимо: причина» - иначе `openspec status` не покажет его как done.
+Требования профилей `ui`, `refactor`, `bugfix` и остальных описаны в инструкциях схемы (`openspec instructions <артефакт>`) и в чек-листе ревью.
 
 ## Сквозные ID
 
 | ID | Что | Где определяется |
 |---|---|---|
-| `REQ-<cap>-<feature>-NNN` | требование (`<feature>` - номер фичи, например `feat-1234`) | `specs`, строка `**ID:**` после SHALL-предложения |
-| `REQ-<cap>-<feature>-NNN.S<k>` | сценарий | `specs`, имя `#### Scenario:` |
+| `REQ-<capability>-<feature>-NNN` | требование (`<feature>` - номер фичи, например `feat-1234`) | `specs`, строка `**ID:**` после SHALL-предложения |
+| `REQ-<capability>-<feature>-NNN.S<k>` | сценарий | `specs`, имя `#### Scenario:` |
 | `DEC-<feature>-NNN` | решение | `design`, заголовок `###` |
 | `DM-<feature>-NNN` | сущность данных | `data-model` |
 | `CON-<API\|EVT\|DLG\|EXT>-<feature>-NNN` | контракт | `contracts` |
@@ -124,7 +129,7 @@ proposal -> specs -> design -> data-model -> contracts -> diagrams -> tasks -> t
 2. **Роли и заинтересованные стороны** - таблица «Роль | Что нужно | Как поймёт, что получилось».
 3. **Процесс** - «Сейчас» и «После» по шагам.
 4. **Пользовательские истории** - таблица «ID | Как (роль) | Я хочу | Чтобы | Критерии приёмки»; ID истории `US-<feature>-NNN`
-   (`<feature>` - номер фичи в нижнем регистре, как в `REQ-<cap>-<feature>-NNN`, например `US-feat-1234-001`), нумерация с 001 внутри change,
+   (`<feature>` - номер фичи в нижнем регистре, как в `REQ-<capability>-<feature>-NNN`, например `US-feat-1234-001`), нумерация с 001 внутри change,
    ID присваивается один раз, не перенумеровывается и не переиспользуется. «Критерии приёмки» заполняются всегда.
 5. **Бизнес-правила**.
 6. **Границы** - «Входит» и «Не входит».
@@ -153,11 +158,13 @@ proposal -> specs -> design -> data-model -> contracts -> diagrams -> tasks -> t
 ## Проверка трассировки
 
 ```bash
-python openspec/scripts/trace-check.py openspec/changes/<name> [--strict] [--require-verified] [--json] [--master openspec/specs]
-python openspec/scripts/trace-check.py --master openspec/specs [--strict] [--json]
-python openspec/scripts/trace-check.py --base-hash <capability> "<имя требования>"
-python openspec/scripts/trace-check.py --base-hash <capability> <ID блока>
+python3 openspec/scripts/trace-check.py openspec/changes/<name> [--strict] [--require-verified] [--json] [--master openspec/specs]
+python3 openspec/scripts/trace-check.py --master openspec/specs [--strict] [--json]
+python3 openspec/scripts/trace-check.py --base-hash <capability> "<имя требования>"
+python3 openspec/scripts/trace-check.py --base-hash <capability> <ID блока>
 ```
+
+(`python`, если нет python3)
 
 Скрипт поддерживает два формата change. Новый формат определяется по матрице: в заголовке таблицы есть колонка «Задачи проверки».
 Если матрицы нет (файла нет, он пуст или заголовок не распознан), change считается новым при наличии хотя бы одного признака нового формата:
@@ -180,7 +187,7 @@ python openspec/scripts/trace-check.py --base-hash <capability> <ID блока>
 - в таблице требований неизвестная или повторная колонка; одновременно «Статус» и «Причина»; колонки задач без «Статус»;
   в строке больше ячеек, чем в заголовке;
 - недопустимый статус REQ в матрице; недопустимый «Статус» блока DEC / DM / CON / DIA (не `new | changed | removed`);
-  оставшиеся плейсхолдеры шаблона;
+  оставшиеся плейсхолдеры шаблона (`<...>`, `NNN`) в артефактах и в телах требований `specs/**/spec.md` (кроме строк `**ID:**` и `**База:**`);
 - глоссарий design.md: таблица с «Термин» без колонки «Статус», пустой термин или значение, дубликат термина, статус не из `new | changed | removed`;
 - блоки DEC / DM / CON / DIA против master (если каталог `openspec/specs` рядом с change существует или задан `--master`): `new` с ID, уже занятым
   в master другим телом; `changed` без блока в master (без каталога master - всегда), без `**База:**` или с расходящейся `**База:**` (блок в master
@@ -205,7 +212,7 @@ python openspec/scripts/trace-check.py --base-hash <capability> <ID блока>
   причину запиши в «Примечаниях»;
 - в режиме baseline нет `intent/analysis.md` (файл для baseline не обязателен).
 
-Также ошибки: требование без ID или сценария, сценарий без ID, ADDED с ID не вида `REQ-<cap>-<feature>-NNN`,
+Также ошибки: требование без ID или сценария, сценарий без ID, ADDED с ID не вида `REQ-<capability>-<feature>-NNN`,
 MODIFIED или REMOVED без `**База:**` или с устаревшей, MODIFIED требования, которого нет в основной спеке, ID, занятый другим требованием.
 Предупреждения: один сценарий у не-NFR.
 
@@ -219,8 +226,9 @@ MODIFIED или REMOVED без `**База:**` или с устаревшей, M
 в любом артефакте - «остался плейсхолдер шаблона». `intent/analysis.md`, колонка «Пользовательские истории», глоссарий design.md
 и сверка блоков с master относятся только к новому формату: для старого change отсутствие файла не сообщается, а его содержимое не проверяется.
 
-Скрипт вызывается из инструкций `specs`, `design`, `data-model`, `contracts`, `diagrams`, `tasks`, `traceability`, `apply`
-и из патчей `verify`, `sync`, `archive`, `bulk`.
+Полный прогон `trace-check.py` вызывается из инструкций `tasks`, `traceability`, `apply`; в инструкциях `specs`, `design`,
+`data-model`, `contracts`, `diagrams` - только `--base-hash`. В патчах скрипт вызывается из `create`, `continue`, `update`, `apply`,
+`verify`, `sync`, `archive`, `bulk`.
 
 ## Мастер-спека: `openspec/specs/`
 
@@ -246,7 +254,7 @@ Capability блока задаётся первой (сверху вниз) ст
 ```markdown
 | Требование | Решения | Контракты и примеры | Модель данных | Диаграммы | Проверка |
 |---|---|---|---|---|---|
-| REQ-<cap>-<feature>-NNN | DEC-<feature>-001 | CON-EVT-<feature>-001, EX-<feature>-001 | DM-<feature>-001 | DIA-<feature>-001 | тест: сценарий S1 |
+| REQ-<capability>-<feature>-NNN | DEC-<feature>-001 | CON-EVT-<feature>-001, EX-<feature>-001 | DM-<feature>-001 | DIA-<feature>-001 | тест: сценарий S1 |
 ```
 
 - Одна строка на каждое требование из `spec.md` capability в его порядке; пустая ячейка - `-`.
@@ -271,7 +279,8 @@ Capability блока задаётся первой (сверху вниз) ст
 
 **Проверка master** (`trace-check.py --master openspec/specs [--strict] [--json]`):
 
-- ERROR: нет каталога master; в `spec.md` требование без `**ID:**`, дубликат ID, ID не вида `REQ-<norm(capability)>-<feature>-NNN`;
+- ERROR: нет каталога master; в `spec.md` требование без `**ID:**`, дубликат ID, ID не вида `REQ-<norm(capability)>-<feature>-NNN`
+  или старого `REQ-<norm(capability)>-NNN` (сохраняется у существующих требований);
   блок-файлы DEC/EX/DM/DIA есть, а `traceability.md` нет; нет мастер-матрицы (таблица с «Требование» и колонками блоков) или матриц несколько;
   лишние или повторные колонки (допустимы только колонки мастер-матрицы); в строке больше ячеек, чем в заголовке; в «Требовании» не ID;
   требование из строки отсутствует в `spec.md`; требование из `spec.md` не указано в мастер-матрице; ссылка на несуществующий блок или требование;
@@ -279,8 +288,8 @@ Capability блока задаётся первой (сверху вниз) ст
   блок с одним ID объявлен в нескольких файлах; пустой термин или значение,
   дубликат термина в `glossary.md`, нет таблицы терминов (или строки «Не применимо: причина»), плейсхолдеры в `glossary.md`;
 - WARNING: нет `glossary.md`; у capability есть `spec.md`, но нет `traceability.md` (и нет блок-файлов); блок-сирота (не указан ни в одной
-  мастер-матрице); блок лежит не в своём файле (`decisions.md` для DEC, `contracts.md` для CON/EX, `data-model.md` для DM, `data-model.md` для ER
-  и `diagrams.md` для остальных DIA); блок лежит в каталоге capability, которая на него не ссылается, или указан в мастер-матрицах нескольких
+  мастер-матрице); блок лежит не в своём файле (`decisions.md` для DEC, `contracts.md` для CON/EX, `data-model.md` для DM; `DIA-<feature>-001`
+  (ER-диаграмма) - в `data-model.md` или `diagrams.md`, DIA с номером больше 001 - только в `diagrams.md`); блок лежит в каталоге capability, которая на него не ссылается, или указан в мастер-матрицах нескольких
   capability; `decisions.md`, `contracts.md`, `data-model.md`, `diagrams.md` или `traceability.md` лежат в корне `openspec/specs/` вместо каталога capability.
 
 Сверка master идёт после sync (`trace-check.py --master openspec/specs`): смысловые связи блоков с требованиями (правильный ли DEC/DM/DIA
@@ -307,7 +316,7 @@ Capability блока задаётся первой (сверху вниз) ст
 
 - **ID не пересекаются.** В ID входит номер фичи: `REQ-orders-feat-1234-001` и `REQ-orders-feat-5678-001` - разные требования. Нумерация NNN ведётся внутри пары capability + фича,
   согласовывать номера и просматривать другие change не нужно. ID присваивается один раз при ADDED и не меняется, даже когда требование правит другая фича.
-  Старые ID `REQ-<cap>-NNN` у существующих требований остаются как есть.
+  Старые ID `REQ-<capability>-NNN` у существующих требований остаются как есть.
 - **Правки не затираются.** MODIFIED несёт требование целиком, а sync сопоставляет по имени, поэтому вторая слитая фича стёрла бы правки первой. Для этого у MODIFIED и REMOVED есть строка
   `**База:** <хеш>` - хеш требования в основной спеке на момент создания delta. Хеш считает скрипт:
   `python3 openspec/scripts/trace-check.py --base-hash <capability> "<имя требования>"`.
@@ -330,22 +339,22 @@ Capability блока задаётся первой (сверху вниз) ст
 
 | Измерение | Что проверяется |
 |---|---|
-| Полнота | нет плейсхолдеров и пропущенных артефактов; полнота Intent по колонке историй (каждая история покрыта требованием) и качество бизнес-анализа (измеримость цели и критериев приёмки, границы, допущения); разделы, обязательные для профилей (Kafka-контракт, состояние диалога, as-is/to-be и т. д.); сценарии, примеры, альтернативы в DEC |
+| Полнота | нет плейсхолдеров и пропущенных артефактов; полнота Intent по колонке историй (каждая история покрыта требованием) и качество бизнес-анализа (измеримость цели и критериев приёмки, границы, допущения); разделы, обязательные для профилей (Kafka-контракт, состояние диалога, ER-диаграмма для `data`, state/activity для `ui`, as-is/to-be и этапы переноса для `refactor`, сценарий воспроизведения дефекта и тест для `bugfix` и т. д.); сценарии, примеры, альтернативы в DEC |
 | Согласованность | одинаковые имена и числа (retention, партиции, таймауты, пороги) в specs, design, contracts, data-model, diagrams, tasks; диаграммы против контрактов; MODIFIED против основной спеки |
 | Тестируемость | сценарии наблюдаемы и измеримы, NFR с числом и условиями замера, негативные случаи, пригодные для теста примеры, способ верификации |
 | Трассировка | `trace-check.py` плюс смысловая проверка связей по матрице (DEC/CON/DM/DIA/EX действительно относятся к REQ своей строки, задачи проверки проверяют названные сценарии) |
 | Дубли текста | `text-check.py` (точные и почти-дубли), плюс смысловые дубли, которых скрипт не видит |
-| Орфография | `text-check.py` (повторы слов, подмена букв, словарь через hunspell или aspell, если установлены), плюс чтение текста агентом |
+| Орфография | `text-check.py` (повторы слов длиной от двух букв; подмена букв; словарь через hunspell или aspell, если установлены), плюс чтение текста агентом |
 
 Скрипт `text-check.py`:
 
 ```bash
-python openspec/scripts/text-check.py openspec/changes/<name> [--spell] [--dict ru_RU,en_US] [--allow файл] [--strict] [--json]
+python3 openspec/scripts/text-check.py openspec/changes/<name> [--spell] [--dict ru_RU,en_US] [--allow файл] [--strict] [--json]
 ```
 
 Он отдаёт кандидатов, а не вердикт: в отчёте агент отсеивает ложные срабатывания. Проектные термины, которые словарь считает опечатками,
 добавляются по одному в `openspec/spellcheck-allow.txt`. Без hunspell/aspell орфографию проверяет агент по тексту.
-Проверка расплывчатых слов («быстро», «корректно», «и т. д.») работает по specs, критериям успеха в proposal, разделу «Проблема и цель»
+Повтор слова ищется для слов длиной от двух букв; однобуквенные повторы («в в», «и и») скрипт не находит - их проверяет агент при чтении текста. Проверка расплывчатых слов («быстро», «корректно», «и т. д.») работает по specs, критериям успеха в proposal, разделу «Проблема и цель»
 и колонке «Критерии приёмки» историй в `intent/analysis.md`; раздел Purpose из неё исключён. `intent/analysis.md` участвует и в поиске дублей
 (в том числе повторов формулировок между анализом и `proposal.md`), `intent/intent.md` скрипт не читает.
 
@@ -361,7 +370,7 @@ python openspec/scripts/text-check.py openspec/changes/<name> [--spell] [--dict 
 | diagrams | контекст, sequence as-is и to-be, state outbox | state диалога, activity сценария, sequence обработки сообщения |
 
 Готовый пример для Kafka: `examples/openspec/changes/feat-1234-orders-sync-to-kafka`
-(`python openspec/scripts/trace-check.py examples/openspec/changes/feat-1234-orders-sync-to-kafka` -> OK).
+(`python3 openspec/scripts/trace-check.py examples/openspec/changes/feat-1234-orders-sync-to-kafka` -> OK).
 
 ## Что проверено и что нет
 
@@ -396,7 +405,7 @@ openspec validate demo
 
 - **Id артефакта `specs` менять нельзя.** sync-specs и archive жёстко берут delta-спецификации из `artifactPaths.specs` и
   вызывают `openspec instructions specs`. Остальные id можно переименовывать.
-- **allowed-tools.** Skills ограничены `Bash(openspec:*)`, поэтому вызов `python openspec/scripts/trace-check.py` был бы заблокирован.
+- **allowed-tools.** Skills ограничены `Bash(openspec:*)`, поэтому вызов `python3 openspec/scripts/trace-check.py` был бы заблокирован.
   `install.py` дописывает в frontmatter разрешение только на этот скрипт. Если у skill список в YAML-формате или в кавычках,
   строка не меняется: добавьте разрешение вручную.
 - **propose** сам строит обязательный набор транзитивно от `applyRequires` и пропускает артефакт только при статусе `skipped` или если

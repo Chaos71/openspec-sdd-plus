@@ -82,12 +82,21 @@ MASTER_BLOCK_DOCS = ("decisions.md", "contracts.md", "data-model.md", "diagrams.
 MASTER_ROLES = ("req", "dec", "con", "dm", "dia", "check")  # колонки мастер-матрицы (openspec/specs/<capability>/traceability.md)
 MASTER_ROLE_TITLE = {r: ROLE_TITLE[r] for r in MASTER_ROLES}
 BLOCK_FILE = {"DEC": ("decisions.md",), "CON": ("contracts.md",), "EX": ("contracts.md",),
-              "DM": ("data-model.md",), "DIA": ("diagrams.md", "data-model.md")}  # где блок лежит в master (DIA - ER в data-model)
+              "DM": ("data-model.md",), "DIA": ("data-model.md", "diagrams.md")}  # где блок лежит в master (DIA-001 - ER в data-model или diagrams)
 TEST_TASK = re.compile(r"\s*тест\b", re.I)  # тестовая задача начинается со слова «Тест»
 
 
 def norm(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def allowed_block_files(did):
+    """Файлы master, где допустим блок: DIA-001 (ER-диаграмма) - в data-model.md или diagrams.md,
+    остальные DIA (номера с 002) - только в diagrams.md."""
+    kind = did.split("-")[0]
+    if kind == "DIA":
+        return BLOCK_FILE[kind] if did.rsplit("-", 1)[-1] == "001" else ("diagrams.md",)
+    return BLOCK_FILE[kind]
 
 
 def read_ids(txt):
@@ -342,7 +351,7 @@ def parse_spec(path, change, errs, warns, renames=None):
             if s:
                 cur["scenarios"].append(s.group(1))
             else:
-                errs.append(f"{rel}:{i}: сценарий без ID вида REQ-<cap>-<feat>-NNN.S<k>: «{m.group(1).strip()}»")
+                errs.append(f"{rel}:{i}: сценарий без ID вида REQ-<capability>-<feature>-NNN.S<k>: «{m.group(1).strip()}»")
     return blocks
 
 
@@ -717,7 +726,7 @@ def check_block_bases(defs, master_root, errs, warns):
         bm = BLOCK_BASE.search(d["body"])
         line = d["line"] + d["body"][:m.start()].count("\n") + 1
         if not bm:
-            errs.append(f"{d['doc']}:{line}: у блока {did} со статусом changed нет **База:** (хеш блока в master): "
+            errs.append(f"{d['doc']}:{d['line']}: у блока {did} со статусом changed нет **База:** (хеш блока в master): "
                         f"python3 openspec/scripts/trace-check.py --base-hash {found[0][0]} {did}")
         elif bm.group(1) != found[0][3]:
             errs.append(f"{d['doc']}:{line}: блок {did} в master изменился после создания delta (База {bm.group(1)}, сейчас {found[0][3]}): "
@@ -787,9 +796,18 @@ def check_master(master_root, errs, warns):
             where = "; ".join(f"{c}/{f}:{l}" for c, f, l, _ in places)
             errs.append(f"master: блок {did} объявлен несколько раз ({where}): ID блока должен быть ровно в одном файле master")
         for cap, fn, line, _ in places:
-            if fn not in BLOCK_FILE[did.split("-")[0]]:
-                warns.append(f"master: {cap}/{fn}:{line}: блок {did} лежит не в своём файле "
-                             f"(ожидается {' или '.join(BLOCK_FILE[did.split('-')[0]])})")
+            allowed = allowed_block_files(did)
+            if fn not in allowed:
+                if did.startswith("DIA-"):
+                    if did.rsplit("-", 1)[-1] == "001":
+                        warns.append(f"master: {cap}/{fn}:{line}: блок {did} лежит не в своём файле: "
+                                     f"диаграмма DIA-001 (ER-диаграмма) должна лежать в data-model.md или diagrams.md")
+                    else:
+                        warns.append(f"master: {cap}/{fn}:{line}: блок {did} лежит не в своём файле: диаграмма DIA с номером > 001 "
+                                     f"допустима только в diagrams.md")
+                else:
+                    warns.append(f"master: {cap}/{fn}:{line}: блок {did} лежит не в своём файле "
+                                 f"(ожидается {' или '.join(allowed)})")
     ref_caps = {}  # ID блока -> capability, в мастер-матрицах которых он указан
 
     for cap, cdir in master_caps(master_root):
@@ -811,8 +829,11 @@ def check_master(master_root, errs, warns):
                 if rid is None:
                     errs.append(f"master: {cap}/spec.md:{i + 1}: требование «{name}» без **ID:** (ID ведётся в master)")
                     continue
-                if not re.fullmatch(r"REQ-" + re.escape(norm(cap)) + r"-[a-z0-9][a-z0-9-]*-\d{3}", rid):
-                    errs.append(f"master: {cap}/spec.md:{i + 1}: ID {rid} должен иметь вид REQ-{norm(cap)}-<feature>-NNN")
+                new_id = r"REQ-" + re.escape(norm(cap)) + r"-[a-z0-9][a-z0-9-]*-\d{3}"
+                old_id = r"REQ-" + re.escape(norm(cap)) + r"-\d{3}"
+                if not (re.fullmatch(new_id, rid) or re.fullmatch(old_id, rid)):
+                    errs.append(f"master: {cap}/spec.md:{i + 1}: ID {rid} должен иметь вид REQ-{norm(cap)}-<feature>-NNN "
+                                f"(новый) или REQ-{norm(cap)}-NNN (старый ID существующего требования)")
                 if rid in reqs:
                     errs.append(f"master: {cap}/spec.md:{i + 1}: дубликат ID {rid}")
                 reqs.add(rid)
@@ -1241,6 +1262,15 @@ def main():
             for o in set(re.findall(OTHER, clean)):
                 if o not in defs:
                     errs.append(f"{name}:{i}: ссылка на неопределённый артефакт {o}")
+
+    # плейсхолдеры в телах specs/**/spec.md; строки **ID:** и **База:** не проверяются: <...> - часть формата ID/хеша
+    for sp in spec_files:
+        rel = sp.relative_to(change).as_posix()
+        for i, line in enumerate(sp.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\*\*(?:ID|База):\*\*", line):
+                continue
+            if PLACEHOLDER.search(line) or ANALYSIS_PLACEHOLDER.search(line):
+                errs.append(f"{rel}:{i}: остался плейсхолдер шаблона: {line.strip()[:80]}")
 
     # --- формат change: new - матрица нового формата (или его признаки без матрицы); old - матрица старого вида
     # (без матрицы - по отсутствию признаков нового); unknown без признаков нового проверяется старой логикой

@@ -23,4 +23,4 @@
 ## 4. Верификация и трассировка
 
 - [ ] 4.1 Прогнать тесты и обновить статусы в traceability.md
-- [ ] 4.2 Запустить `python openspec/scripts/trace-check.py openspec/changes/<change>` без ошибок
+- [ ] 4.2 Запустить `python3 openspec/scripts/trace-check.py openspec/changes/<change>` без ошибок

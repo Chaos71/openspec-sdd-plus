@@ -4,12 +4,12 @@
   python install.py [путь/к/проекту] [--dry-run] [--keep-default-schema] [--remove]
 
 Что делает:
-  1. Копирует openspec/schemas/sdd-plus и openspec/scripts/trace-check.py в проект.
+  1. Копирует openspec/schemas/sdd-plus и скрипты openspec/scripts (trace-check.py, text-check.py) в проект.
   2. Делает sdd-plus схемой по умолчанию в openspec/config.yaml (бэкап .bak), если не указан --keep-default-schema.
   3. Идемпотентно добавляет блок между маркерами sdd-plus:begin/end в сгенерированные OpenSpec skills и commands
      (new / propose / continue / ff / update / apply / verify / archive / bulk-archive / sync). Повторный запуск заменяет блок, а не дублирует его.
-  4. В frontmatter skills с `allowed-tools: Bash(openspec:*)` дописывает разрешение на запуск только trace-check.py
-     (иначе skill не сможет вызвать скрипт).
+  4. В frontmatter skills с `allowed-tools: Bash(openspec:*)` дописывает разрешение на запуск только trace-check.py и text-check.py
+     (иначе skill не сможет вызвать скрипты).
   5. Создаёт skill `openspec-review-change` и команду `/opsx:review` (проверка артефактов на полноту, согласованность,
      тестируемость, трассировку, дубли текста и орфографию) рядом с найденными skills и commands.
   6. Создаёт skill `openspec-baseline` и команду `/opsx:baseline`: спецификация существующего кода «как есть» для мастер-спеки.

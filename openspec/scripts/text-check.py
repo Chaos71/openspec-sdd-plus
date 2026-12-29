@@ -3,7 +3,7 @@
 
   python openspec/scripts/text-check.py openspec/changes/<name> [--spell] [--dict ru_RU,en_US] [--allow файл] [--strict] [--json]
 
-Проверяет: незакрытые блоки кода (ERROR); дубли и почти-дубли предложений внутри change; повторы слов («в в»);
+Проверяет: незакрытые блоки кода (ERROR); дубли и почти-дубли предложений внутри change; повторы слов («не не»; для слов длиной от двух букв);
 слова со смешением кириллицы и латиницы (подмена букв); расплывчатые формулировки в specs, критериях успеха и бизнес-анализе
 (цель и критерии приёмки историй); с флагом --spell - орфографию через hunspell или aspell, если они установлены.
 
@@ -155,6 +155,8 @@ def main():
         seen_mixed = set()
         for i, line in lines:
             clean = PLACEHOLDER.sub(" ", ID_TOKEN.sub(" ", line))
+            # Слово от 2 символов: с {1,} вырезание встроенного кода в prose() даёт ложные повторы односимвольных слов:
+            # «в `файл` в том же» -> «в   в» (extras/baseline-body.md), «следуй `a` и `b` и ...» -> «и   и» (patches/continue.md).
             for m in re.finditer(r"(?<![\w-])([A-Za-zА-Яа-яЁё]{2,})\s+\1(?![\w-])", clean, re.I):
                 warns.append(f"{label}:{i}: повтор слова «{m.group(1)}»")
             for t in WORD.findall(clean):
